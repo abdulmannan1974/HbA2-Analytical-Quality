@@ -102,6 +102,27 @@
   .legendrow { display:flex; gap:14px; flex-wrap:wrap; font-size:11px; color:var(--muted); margin-top:8px; }
   .legendrow span { display:inline-flex; align-items:center; gap:5px; }
   .sw { width:11px; height:11px; border-radius:2px; display:inline-block; }
+
+  /* how to use */
+  .howto {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 0 20px; margin-bottom: 24px; box-shadow: var(--shadow);
+  }
+  .howto summary {
+    cursor: pointer; list-style: none; padding: 16px 0; font-weight: 700; font-size: 15px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .howto summary::-webkit-details-marker { display: none; }
+  .howto summary .chev { font-family: "SF Mono", ui-monospace, Menlo, monospace; color: var(--muted); font-size: 13px; transition: transform 0.15s; }
+  .howto[open] summary .chev { transform: rotate(90deg); }
+  .howto summary .lead { font-weight: 400; color: var(--muted); font-size: 13.5px; }
+  .howto .body { padding: 0 0 20px; border-top: 1px solid var(--line); }
+  .howto .body p { margin: 14px 0 10px; font-size: 14.5px; }
+  .howto ol { margin: 0 0 14px; padding-left: 20px; }
+  .howto ol li { margin-bottom: 8px; font-size: 14px; }
+  .howto ol li b { color: var(--ink); }
+  .howto .tip { font-size: 13.5px; background: var(--band); border-radius: 8px; padding: 12px 14px; color: var(--ink); }
+  .howto .tip b { color: var(--carrier); }
 </style>
 </head>
 <body>
@@ -111,6 +132,20 @@
     <h1>Hb A₂ and the two error models</h1>
     <p class="sub">Move a true Hb A₂ value across the range and watch how an absolute ±0.3% target compares with a 7% relative total allowable error. The difference only bites in the borderline zone, which is exactly where β-thalassaemia trait is decided.</p>
   </header>
+
+  <details class="howto" open>
+    <summary><span class="chev">▶</span> How to use this simulator <span class="lead">— 30 seconds</span></summary>
+    <div class="body">
+      <p>Hb A₂ is the number that decides <b>β-thalassaemia trait</b>. Above the cutoff you call a carrier, below it you call normal. This tool shows how much the analyser's error can be tolerated, and why two different error goals disagree right at the cutoff.</p>
+      <ol>
+        <li><b>Drag "True Hb A₂"</b> to set the patient's real value. This is the main control.</li>
+        <li><b>Watch the number line.</b> The black dot is the true value, the dashed line is the cutoff. The coloured bars are the two error windows. If a bar crosses the dashed line, that result could be reported either way.</li>
+        <li><b>Read the two cards.</b> They compare a fixed <b>±0.3% absolute</b> window against a <b>7% relative (ICSH)</b> window, and tell you whether each one flips the call.</li>
+        <li><b>Adjust the cutoff and grey zone</b> if your lab uses different thresholds. Use the toggle to show one error model at a time.</li>
+      </ol>
+      <div class="tip"><b>Try this:</b> park the true value around <b>3.4–3.6%</b>. The tight ±0.3% window stays on one side of the cutoff, but the looser 7% relative window straddles it. That is the whole point: near the cutoff, the error model you choose can change the diagnosis.</div>
+    </div>
+  </details>
 
   <div class="grid">
     <!-- CONTROLS -->
