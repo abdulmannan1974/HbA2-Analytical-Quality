@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hb A₂ Total Allowable Error Simulator</title>
+<style>
+  :root {
+    --ink: #16202b;
+    --paper: #f6f4ee;
+    --panel: #ffffff;
+    --line: #d8d2c4;
+    --carrier: #b23a2e;      /* clear carrier / above cutoff */
+    --normal: #2f6b58;       /* clear normal / below cutoff */
+    --grey: #c9a13b;         /* grey zone */
+    --band: rgba(201,161,59,0.16);
+    --muted: #6b6459;
+    --shadow: 0 1px 0 rgba(0,0,0,0.04), 0 12px 32px -18px rgba(22,32,43,0.4);
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 940px; margin: 0 auto; padding: 28px 20px 80px; }
+
+  header { border-bottom: 2px solid var(--ink); padding-bottom: 16px; margin-bottom: 24px; }
+  .eyebrow {
+    font-family: "SF Mono", ui-monospace, "Cascadia Mono", Menlo, monospace;
+    font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 8px;
+  }
+  h1 { font-size: clamp(26px, 5vw, 38px); line-height: 1.08; margin: 0 0 6px; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 15px; max-width: 62ch; }
+
+  .grid { display: grid; grid-template-columns: 1fr; gap: 20px; }
+  @media (min-width: 760px) { .grid { grid-template-columns: 300px 1fr; align-items: start; } }
+
+  .panel {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 20px; box-shadow: var(--shadow);
+  }
+  .panel h2 {
+    font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase;
+    font-family: "SF Mono", ui-monospace, Menlo, monospace;
+    color: var(--muted); margin: 0 0 16px; font-weight: 600;
+  }
+
+  .field { margin-bottom: 20px; }
+  .field:last-child { margin-bottom: 0; }
+  label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+  .val {
+    font-family: "SF Mono", ui-monospace, Menlo, monospace;
+    font-size: 22px; font-weight: 700; letter-spacing: -0.01em;
+  }
+  .val small { font-size: 13px; font-weight: 400; color: var(--muted); }
+  input[type=range] { width: 100%; margin: 8px 0 2px; accent-color: var(--ink); }
+  .hint { font-size: 12px; color: var(--muted); }
+
+  .toggle { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .toggle button {
+    flex: 1; border: 0; background: var(--panel); padding: 9px 6px; cursor: pointer;
+    font-family: inherit; font-size: 12px; color: var(--muted); font-weight: 600;
+  }
+  .toggle button.on { background: var(--ink); color: #fff; }
+
+  /* verdict */
+  .verdict { text-align: center; padding: 4px 0 2px; }
+  .verdict .tag {
+    display: inline-block; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase;
+    font-family: "SF Mono", ui-monospace, Menlo, monospace; padding: 4px 10px;
+    border-radius: 20px; font-weight: 600; margin-bottom: 8px;
+  }
+  .tag.carrier { background: var(--carrier); color: #fff; }
+  .tag.normal { background: var(--normal); color: #fff; }
+  .tag.grey { background: var(--grey); color: #241d05; }
+  .verdict .headline { font-size: 19px; font-weight: 700; }
+  .verdict .why { font-size: 13.5px; color: var(--muted); margin-top: 6px; max-width: 54ch; margin-inline: auto; }
+
+  /* number line */
+  .scaleBox { margin-top: 18px; }
+  .scaleLabel { font-size: 12px; color: var(--muted); margin-bottom: 6px; display:flex; justify-content: space-between;}
+  svg { width: 100%; height: auto; display: block; }
+
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 20px; }
+  @media (max-width: 520px) { .compare { grid-template-columns: 1fr; } }
+  .card { border: 1px solid var(--line); border-radius: 9px; padding: 14px; }
+  .card h3 { margin: 0 0 4px; font-size: 14px; }
+  .card .model { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+  .card .range { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 18px; font-weight: 700; }
+  .card .flip { margin-top: 10px; font-size: 13px; padding: 8px 10px; border-radius: 6px; background: var(--paper); }
+  .flip.bad { background: rgba(178,58,46,0.10); color: var(--carrier); font-weight: 600; }
+  .flip.ok { background: rgba(47,107,88,0.10); color: var(--normal); }
+
+  .note { font-size: 12.5px; color: var(--muted); margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .note b { color: var(--ink); }
+  .foot { margin-top: 30px; font-size: 11px; color: var(--muted); font-family: "SF Mono", ui-monospace, Menlo, monospace; }
+  .legendrow { display:flex; gap:14px; flex-wrap:wrap; font-size:11px; color:var(--muted); margin-top:8px; }
+  .legendrow span { display:inline-flex; align-items:center; gap:5px; }
+  .sw { width:11px; height:11px; border-radius:2px; display:inline-block; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Laboratory Haematology · Analytical Quality</div>
+    <h1>Hb A₂ and the two error models</h1>
+    <p class="sub">Move a true Hb A₂ value across the range and watch how an absolute ±0.3% target compares with a 7% relative total allowable error. The difference only bites in the borderline zone, which is exactly where β-thalassaemia trait is decided.</p>
+  </header>
+
+  <div class="grid">
+    <!-- CONTROLS -->
+    <div class="panel">
+      <h2>Controls</h2>
+
+      <div class="field">
+        <label for="hb">True Hb A₂ (%)</label>
+        <div class="val" id="hbVal">3.50<small> %</small></div>
+        <input type="range" id="hb" min="1.5" max="6.0" step="0.05" value="3.50">
+        <div class="hint">The patient's real value, before any analytical error.</div>
+      </div>
+
+      <div class="field">
+        <label>Diagnostic cutoff for trait</label>
+        <div class="val" id="cutVal">3.50<small> %</small></div>
+        <input type="range" id="cut" min="3.0" max="4.0" step="0.1" value="3.5">
+        <div class="hint">Common trait threshold. Many labs use ≥3.5%.</div>
+      </div>
+
+      <div class="field">
+        <label>Grey zone width</label>
+        <div class="val" id="greyVal">3.2 – 3.9<small> %</small></div>
+        <input type="range" id="grey" min="0.2" max="0.6" step="0.05" value="0.35">
+        <div class="hint">Band around the cutoff where results are genuinely ambiguous.</div>
+      </div>
+
+      <div class="field">
+        <label>Show measured spread as</label>
+        <div class="toggle" id="tog">
+          <button data-m="both" class="on">Both</button>
+          <button data-m="abs">±0.3% abs</button>
+          <button data-m="rel">7% rel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- OUTPUT -->
+    <div class="panel">
+      <h2>What the lab could report</h2>
+
+      <div class="verdict">
+        <div class="tag" id="tag">—</div>
+        <div class="headline" id="headline"></div>
+        <div class="why" id="why"></div>
+      </div>
+
+      <div class="scaleBox">
+        <div class="scaleLabel"><span>1.5%</span><span>Hb A₂ scale</span><span>6.0%</span></div>
+        <svg id="chart" viewBox="0 0 700 200" preserveAspectRatio="xMidYMid meet" aria-label="Hb A2 number line"></svg>
+        <div class="legendrow">
+          <span><i class="sw" style="background:var(--normal)"></i>clear normal</span>
+          <span><i class="sw" style="background:var(--grey)"></i>grey zone</span>
+          <span><i class="sw" style="background:var(--carrier)"></i>clear carrier</span>
+          <span><i class="sw" style="background:#16202b"></i>true value</span>
+        </div>
+      </div>
+
+      <div class="compare">
+        <div class="card">
+          <h3>Absolute target</h3>
+          <div class="model">± 0.3% (fixed)</div>
+          <div class="range" id="absRange">—</div>
+          <div class="flip" id="absFlip">—</div>
+        </div>
+        <div class="card">
+          <h3>Relative target</h3>
+          <div class="model">7% of the value (ICSH)</div>
+          <div class="range" id="relRange">—</div>
+          <div class="flip" id="relFlip">—</div>
+        </div>
+      </div>
+
+      <div class="note" id="note"></div>
+    </div>
+  </div>
+
+  <p class="foot">Educational model. TEa treated as a symmetric ± window (½ absolute for the 0.3% target; ±half of 7% relative). Real total error is imprecision plus bias; check each analyser against its own performance. Dr Abdul Mannan FRCPath FCPS · Blood🩸Doctor</p>
+</div>
+
+<script>
+(function(){
+  var hb = document.getElementById('hb'),
+      cut = document.getElementById('cut'),
+      grey = document.getElementById('grey'),
+      tog = document.getElementById('tog');
+
+  var mode = 'both';
+  var MIN = 1.5, MAX = 6.0;
+
+  tog.addEventListener('click', function(e){
+    var b = e.target.closest('button'); if(!b) return;
+    mode = b.dataset.m;
+    [].forEach.call(tog.children, function(x){ x.classList.toggle('on', x===b); });
+    render();
+  });
+  [hb,cut,grey].forEach(function(el){ el.addEventListener('input', render); });
+
+  function x(v){ return 20 + (v - MIN)/(MAX - MIN) * 660; }
+
+  function render(){
+    var v = parseFloat(hb.value),
+        c = parseFloat(cut.value),
+        gw = parseFloat(grey.value);
+
+    var gLo = c - gw, gHi = c + gw + 0.05; // slightly asymmetric to sit ~3.2–3.9 defaults
+
+    document.getElementById('hbVal').innerHTML = v.toFixed(2)+'<small> %</small>';
+    document.getElementById('cutVal').innerHTML = c.toFixed(1)+'<small> %</small>';
+    document.getElementById('greyVal').innerHTML = gLo.toFixed(1)+' – '+gHi.toFixed(1)+'<small> %</small>';
+
+    // error windows
+    var absHalf = 0.15;              // ±0.3% total -> ±0.15
+    var relHalf = v * 0.07 / 2;      // 7% relative total -> ±3.5%
+    var aLo = v-absHalf, aHi = v+absHalf;
+    var rLo = v-relHalf, rHi = v+relHalf;
+
+    document.getElementById('absRange').textContent = aLo.toFixed(2)+' – '+aHi.toFixed(2)+' %';
+    document.getElementById('relRange').textContent = rLo.toFixed(2)+' – '+rHi.toFixed(2)+' %';
+
+    // does the window straddle the cutoff?
+    var absFlips = aLo < c && aHi >= c;
+    var relFlips = rLo < c && rHi >= c;
+
+    setFlip('absFlip', absFlips, aLo, aHi, c);
+    setFlip('relFlip', relFlips, rLo, rHi, c);
+
+    // overall verdict on the TRUE value
+    var tag = document.getElementById('tag'),
+        head = document.getElementById('headline'),
+        why = document.getElementById('why');
+    if (v < gLo){
+      tag.className='tag normal'; tag.textContent='Clear normal';
+      head.textContent='Confidently below the cutoff';
+      why.textContent='The true value sits well under the trait threshold. Analytical wobble does not change the call, whichever error model you use.';
+    } else if (v > gHi){
+      tag.className='tag carrier'; tag.textContent='Clear carrier';
+      head.textContent='Confidently a trait carrier';
+      why.textContent='The true value is well above the threshold. Both error models still report a carrier. Imprecision is not the problem here.';
+    } else {
+      tag.className='tag grey'; tag.textContent='Grey zone';
+      head.textContent='This is where the model matters';
+      why.textContent='The true value is close to the cutoff. Now the width of the error window decides whether a carrier can be misread as normal, or a non-carrier as a carrier.';
+    }
+
+    // note comparing the two at this value
+    var note = document.getElementById('note');
+    if (absFlips && relFlips){
+      note.innerHTML = '<b>Both models straddle the cutoff.</b> At '+v.toFixed(2)+'%, even the tight ±0.3% window crosses '+c.toFixed(1)+'%. A repeat measurement could land either side. This is a true borderline result: reflex to ferritin and consider molecular testing.';
+    } else if (!absFlips && relFlips){
+      note.innerHTML = '<b>The relative model is the weak link here.</b> At '+v.toFixed(2)+'%, ±0.3% keeps the result on one side of '+c.toFixed(1)+'%, but a 7% relative error (±'+relHalf.toFixed(2)+'%) is wide enough to flip the verdict. A lab running to the looser relative goal could misclassify this patient.';
+    } else if (absFlips && !relFlips){
+      note.innerHTML = '<b>Unusual case.</b> The absolute window crosses the cutoff while the relative one does not, which happens only when the value is low enough that 7% of it is smaller than 0.3%. Worth noting for very low Hb A₂ readings.';
+    } else {
+      note.innerHTML = '<b>Neither model flips the call.</b> At '+v.toFixed(2)+'%, both error windows stay on the same side of '+c.toFixed(1)+'%. The result is robust to analytical imprecision, so a single measurement is trustworthy for this decision.';
+    }
+
+    draw(v,c,gLo,gHi,aLo,aHi,rLo,rHi);
+  }
+
+  function setFlip(id, flips, lo, hi, c){
+    var el = document.getElementById(id);
+    if (flips){
+      el.className='flip bad';
+      el.innerHTML='Window crosses '+c.toFixed(1)+'% → could be reported either way';
+    } else if (hi < c){
+      el.className='flip ok';
+      el.innerHTML='Stays below cutoff → reported normal';
+    } else {
+      el.className='flip ok';
+      el.innerHTML='Stays above cutoff → reported carrier';
+    }
+  }
+
+  function draw(v,c,gLo,gHi,aLo,aHi,rLo,rHi){
+    var svg = document.getElementById('chart');
+    var axisY = 118;
+    var s = '';
+
+    // zone bands
+    s += rect(x(MIN), axisY-6, x(gLo)-x(MIN), 12, 'var(--normal)', 0.20);
+    s += rect(x(gLo), axisY-6, x(gHi)-x(gLo), 12, 'var(--grey)', 0.30);
+    s += rect(x(gHi), axisY-6, x(MAX)-x(gHi), 12, 'var(--carrier)', 0.20);
+
+    // axis line
+    s += '<line x1="20" y1="'+axisY+'" x2="680" y2="'+axisY+'" stroke="#b8b1a2" stroke-width="1"/>';
+
+    // ticks
+    for (var t=2; t<=6; t++){
+      s += '<line x1="'+x(t)+'" y1="'+(axisY-8)+'" x2="'+x(t)+'" y2="'+(axisY+8)+'" stroke="#b8b1a2" stroke-width="1"/>';
+      s += '<text x="'+x(t)+'" y="'+(axisY+24)+'" text-anchor="middle" font-size="11" fill="#6b6459" font-family="monospace">'+t+'%</text>';
+    }
+
+    // cutoff marker
+    s += '<line x1="'+x(c)+'" y1="'+(axisY-42)+'" x2="'+x(c)+'" y2="'+(axisY+14)+'" stroke="#16202b" stroke-width="2" stroke-dasharray="4 3"/>';
+    s += '<text x="'+x(c)+'" y="'+(axisY-48)+'" text-anchor="middle" font-size="11" fill="#16202b" font-family="monospace" font-weight="700">cutoff '+c.toFixed(1)+'%</text>';
+
+    // relative window (drawn wider, above)
+    if (mode==='both' || mode==='rel'){
+      var ry = axisY-26;
+      s += errbar(x(rLo), x(rHi), ry, 'var(--carrier)');
+      if (mode==='rel') s += '<text x="'+((x(rLo)+x(rHi))/2)+'" y="'+(ry-8)+'" text-anchor="middle" font-size="10" fill="var(--carrier)" font-family="monospace">7% relative</text>';
+    }
+    // absolute window (below)
+    if (mode==='both' || mode==='abs'){
+      var ay = axisY+42;
+      s += errbar(x(aLo), x(aHi), ay, 'var(--normal)');
+      if (mode==='abs') s += '<text x="'+((x(aLo)+x(aHi))/2)+'" y="'+(ay+18)+'" text-anchor="middle" font-size="10" fill="var(--normal)" font-family="monospace">±0.3% absolute</text>';
+    }
+    if (mode==='both'){
+      s += '<text x="'+x(rHi)+'" y="'+(axisY-34)+'" font-size="9.5" fill="var(--carrier)" font-family="monospace" text-anchor="start" dx="6">7% rel</text>';
+      s += '<text x="'+x(aHi)+'" y="'+(axisY+46)+'" font-size="9.5" fill="var(--normal)" font-family="monospace" text-anchor="start" dx="6">±0.3%</text>';
+    }
+
+    // true value marker
+    s += '<circle cx="'+x(v)+'" cy="'+axisY+'" r="6" fill="#16202b"/>';
+    s += '<text x="'+x(v)+'" y="'+(axisY-58)+'" text-anchor="middle" font-size="12" fill="#16202b" font-weight="700">'+v.toFixed(2)+'%</text>';
+    s += '<line x1="'+x(v)+'" y1="'+(axisY-54)+'" x2="'+x(v)+'" y2="'+(axisY-6)+'" stroke="#16202b" stroke-width="1"/>';
+
+    svg.innerHTML = s;
+  }
+
+  function rect(x,y,w,h,fill,op){ return '<rect x="'+x+'" y="'+y+'" width="'+Math.max(0,w)+'" height="'+h+'" fill="'+fill+'" opacity="'+op+'"/>'; }
+  function errbar(x1,x2,y,color){
+    return '<line x1="'+x1+'" y1="'+y+'" x2="'+x2+'" y2="'+y+'" stroke="'+color+'" stroke-width="3"/>'+
+           '<line x1="'+x1+'" y1="'+(y-6)+'" x2="'+x1+'" y2="'+(y+6)+'" stroke="'+color+'" stroke-width="2"/>'+
+           '<line x1="'+x2+'" y1="'+(y-6)+'" x2="'+x2+'" y2="'+(y+6)+'" stroke="'+color+'" stroke-width="2"/>';
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>
